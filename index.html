@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的世界 · 网页版</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { overflow: hidden; font-family: "Microsoft YaHei", sans-serif; background: #000; }
+  canvas { display: block; }
+
+  /* ===== 启动界面 ===== */
+  #startScreen {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    background: linear-gradient(180deg, #78a7ff 0%, #a8c8ff 45%, #6b8f3a 45.2%, #4a6b28 100%);
+  }
+  #title {
+    font-size: 68px; font-weight: 900; color: #fff;
+    text-shadow: 4px 4px 0 #3a3a3a, 8px 8px 12px rgba(0,0,0,.4);
+    letter-spacing: 6px; margin-bottom: 8px;
+    animation: float 3s ease-in-out infinite;
+  }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+  #subtitle { color: #e8f0d8; font-size: 16px; margin-bottom: 46px; letter-spacing: 3px; }
+  #startBtn {
+    padding: 16px 70px; font-size: 24px; font-weight: bold;
+    color: #fff; background: #4a8f28; border: 3px solid #2d5a14;
+    border-radius: 4px; cursor: pointer; letter-spacing: 4px;
+    box-shadow: 0 5px 0 #2d5a14, 0 8px 16px rgba(0,0,0,.35);
+    transition: all .12s;
+  }
+  #startBtn:hover { background: #5aa832; transform: translateY(-2px); box-shadow: 0 7px 0 #2d5a14, 0 12px 20px rgba(0,0,0,.4); }
+  #startBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #2d5a14; }
+  #tips { margin-top: 40px; color: rgba(255,255,255,.9); font-size: 14px; text-align: center; line-height: 2; }
+  #tips b { color: #ffe066; }
+
+  /* ===== 游戏内 UI ===== */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: none; }
+  #crosshair {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    width: 22px; height: 22px;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ''; position: absolute; background: rgba(255,255,255,.85);
+    box-shadow: 0 0 3px rgba(0,0,0,.8);
+  }
+  #crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
+  #crosshair::after  { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
+
+  #hotbar {
+    position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 5px; padding: 5px;
+    background: rgba(0,0,0,.45); border-radius: 6px;
+  }
+  .slot {
+    width: 52px; height: 52px; border: 2px solid rgba(255,255,255,.35);
+    border-radius: 4px; display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    color: #fff; font-size: 11px; background: rgba(255,255,255,.08);
+  }
+  .slot.active { border-color: #ffe066; background: rgba(255,224,102,.25); transform: scale(1.08); }
+  .slot .swatch { width: 26px; height: 26px; border-radius: 3px; margin-bottom: 3px; border: 1px solid rgba(0,0,0,.4); }
+
+  #info {
+    position: absolute; top: 12px; left: 12px; color: #fff;
+    background: rgba(0,0,0,.5); padding: 10px 14px; border-radius: 6px;
+    font-size: 13px; line-height: 1.8;
+  }
+  #fps { position: absolute; top: 12px; right: 12px; color: #7CFC00;
+    background: rgba(0,0,0,.5); padding: 6px 12px; border-radius: 6px; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<!-- 启动界面 -->
+<div id="startScreen">
+  <div id="title">我的世界</div>
+  <div id="subtitle">MINECRAFT · WEBGL EDITION</div>
+  <button id="startBtn">开 始 游 戏</button>
+  <div id="tips">
+    <b>W A S D</b> 移动 &nbsp;|&nbsp; <b>空格</b> 跳跃 &nbsp;|&nbsp; <b>鼠标</b> 视角<br>
+    <b>左键</b> 破坏方块 &nbsp;|&nbsp; <b>右键</b> 放置方块 &nbsp;|&nbsp; <b>1-5</b> 选择方块<br>
+    <b>ESC</b> 释放鼠标
+  </div>
+</div>
+
+<!-- 游戏 HUD -->
+<div id="hud">
+  <div id="crosshair"></div>
+  <div id="info">
+    坐标：<span id="pos">0, 0, 0</span><br>
+    模式：创造
+  </div>
+  <div id="fps">FPS: --</div>
+  <div id="hotbar"></div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
+
+/* ============ 配置 ============ */
+const CHUNK = 16;          // 区块边长
+const HEIGHT = 48;         // 世界高度
+const RENDER_DIST = 3;     // 渲染半径（区块数）
+const GRAVITY = 26;
+const JUMP = 8.5;
+const SPEED = 5.5;
+
+/* ============ 方块定义 ============ */
+const BLOCKS = {
+  1: { name: '草方块', color: 0x5da832, top: 0x6abe3f },
+  2: { name: '泥土',   color: 0x8b5a2b },
+  3: { name: '石头',   color: 0x8a8a8a },
+  4: { name: '木头',   color: 0x9c6b3f },
+  5: { name: '树叶',   color: 0x3d8b28 },
+  6: { name: '沙子',   color: 0xdcd08a },
+  7: { name: '水',     color: 0x3d7ff5, transparent: true, opacity: 0.6 },
+};
+let selected = 1;
+
+/* ============ 程序化贴图 ============ */
+function makeTexture(base, noiseAmt = 25) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 16;
+  const ctx = c.getContext('2d');
+  const col = new THREE.Color(base);
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const n = (Math.random() - 0.5) * noiseAmt;
+    const r = Math.max(0, Math.min(255, col.r * 255 + n));
+    const g = Math.max(0, Math.min(255, col.g * 255 + n));
+    const b = Math.max(0, Math.min(255, col.b * 255 + n));
+    ctx.fillStyle = `rgb(${r|0},${g|0},${b|0})`;
+    ctx.fillRect(x, y, 1, 1);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  return tex;
+}
+
+const materials = {};
+for (const id in BLOCKS) {
+  const b = BLOCKS[id];
+  const side = new THREE.MeshLambertMaterial({ map: makeTexture(b.color), transparent: !!b.transparent, opacity: b.opacity ?? 1 });
+  const top  = new THREE.MeshLambertMaterial({ map: makeTexture(b.top ?? b.color), transparent: !!b.transparent, opacity: b.opacity ?? 1 });
+  materials[id] = [side, side, top, side, side, side]; // 上下前后左右
+}
+
+/* ============ 场景 ============ */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 30, RENDER_DIST * CHUNK);
+
+const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
+const renderer = new THREE.WebGLRenderer({ antialias: false });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+const sun = new THREE.DirectionalLight(0xffffff, 0.7);
+sun.position.set(50, 100, 30);
+scene.add(sun);
+
+/* ============ 世界数据 ============ */
+const world = new Map();           // "cx,cz" -> Uint8Array
+const chunkMeshes = new Map();     // "cx,cz" -> Mesh
+
+const key = (x, z) => `${x},${z}`;
+
+function hash(x, z) {
+  let n = x * 374761393 + z * 668265263;
+  n = (n ^ (n >> 13)) * 1274126177;
+  return ((n ^ (n >> 16)) >>> 0) / 4294967295;
+}
+function noise(x, z) {
+  const ix = Math.floor(x), iz = Math.floor(z);
+  const fx = x - ix, fz = z - iz;
+  const s = t => t * t * (3 - 2 * t);
+  const u = s(fx), v = s(fz);
+  const a = hash(ix, iz), b = hash(ix + 1, iz);
+  const c = hash(ix, iz + 1), d = hash(ix + 1, iz + 1);
+  return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v;
+}
+function fbm(x, z) {
+  let h = 0, amp = 1, freq = 1, total = 0;
+  for (let i = 0; i < 4; i++) {
+    h += noise(x * freq, z * freq) * amp;
+    total += amp; amp *= 0.5; freq *= 2;
+  }
+  return h / total;
+}
+
+function heightAt(x, z) {
+  return Math.floor(fbm(x * 0.02, z * 0.02) * 22) + 12;
+}
+
+function getBlock(x, y, z) {
+  if (y < 0 || y >= HEIGHT) return 0;
+  const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+  const chunk = world.get(key(cx, cz));
+  if (!chunk) return 0;
+  return chunk[(y * CHUNK + (z - cz * CHUNK)) * CHUNK + (x - cx * CHUNK)];
+}
+
+function setBlock(x, y, z, id) {
+  if (y < 0 || y >= HEIGHT) return;
+  const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
+  const k = key(cx, cz);
+  let chunk = world.get(k);
+  if (!chunk) { chunk = new Uint8Array(CHUNK * CHUNK * HEIGHT); world.set(k, chunk); }
+  chunk[(y * CHUNK + (z - cz * CHUNK)) * CHUNK + (x - cx * CHUNK)] = id;
+  buildChunk(cx, cz);
+  // 邻接区块也要重建（暴露面变化）
+  const lx = x - cx * CHUNK, lz = z - cz * CHUNK;
+  if (lx === 0) buildChunk(cx - 1, cz);
+  if (lx === CHUNK - 1) buildChunk(cx + 1, cz);
+  if (lz === 0) buildChunk(cx, cz - 1);
+  if (lz === CHUNK - 1) buildChunk(cx, cz + 1);
+}
+
+/* ============ 区块生成 ============ */
+function generateChunk(cx, cz) {
+  const k = key(cx, cz);
+  if (world.has(k)) return;
+  const data = new Uint8Array(CHUNK * CHUNK * HEIGHT);
+  for (let lz = 0; lz < CHUNK; lz++) {
+    for (let lx = 0; lx < CHUNK; lx++) {
+      const wx = cx * CHUNK + lx, wz = cz * CHUNK + lz;
+      const h = heightAt(wx, wz);
+      for (let y = 0; y < HEIGHT; y++) {
+        let id = 0;
+        if (y === 0) id = 3;
+        else if (y < h - 3) id = 3;
+        else if (y < h) id = h < 15 ? 6 : 2;
+        else if (y === h) id = h < 15 ? 6 : 1;
+        else if (y <= 14 && h < 14) id = 7;
+        data[(y * CHUNK + lz) * CHUNK + lx] = id;
+      }
+      // 树
+      if (h >= 16 && hash(wx * 7, wz * 13) > 0.985) {
+        const th = 4 + Math.floor(hash(wx, wz) * 2);
+        for (let y = 1; y <= th; y++) if (h + y < HEIGHT) data[((h + y) * CHUNK + lz) * CHUNK + lx] = 4;
+        for (let dy = th - 1; dy <= th + 1; dy++) {
+          for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+            if (Math.abs(dx) + Math.abs(dz) > 3) continue;
+            const nx = lx + dx, nz = lz + dz;
+            if (nx < 0 || nx >= CHUNK || nz < 0 || nz >= CHUNK) continue;
+            const ny = h + dy;
+            if (ny >= HEIGHT) continue;
+            const idx = (ny * CHUNK + nz) * CHUNK + nx;
+            if (data[idx] === 0) data[idx] = 5;
+          }
+        }
+      }
+    }
+  }
+  world.set(k, data);
+}
+
+/* ============ 区块网格构建（面剔除） ============ */
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+function buildChunk(cx, cz) {
+  const k = key(cx, cz);
+  const data = world.get(k);
+  if (!data) return;
+
+  const old = chunkMeshes.get(k);
+  if (old) { scene.remove(old); old.geometry.dispose(); }
+
+  const group = new THREE.Group();
+
+  // 按材质分组收集
+  const byMat = {};
+  for (let y = 0; y < HEIGHT; y++) {
+    for (let z = 0; z < CHUNK; z++) {
+      for (let x = 0; x < CHUNK; x++) {
+        const id = data[(y * CHUNK + z) * CHUNK + x];
+        if (!id) continue;
+        const wx = cx * CHUNK + x, wz = cz * CHUNK + z;
+        // 六面剔除
+        const neighbors = [
+          getBlock(wx + 1, y, wz), getBlock(wx - 1, y, wz),
+          getBlock(wx, y + 1, wz), getBlock(wx, y - 1, wz),
+          getBlock(wx, y, wz + 1), getBlock(wx, y, wz - 1),
+        ];
+        const def = BLOCKS[id];
+        for (let f = 0; f < 6; f++) {
+          const n = neighbors[f];
+          if (n && !BLOCKS[n]?.transparent) continue;
+          if (n === id) continue;
+          const matId = (f === 2 && def.top) ? id + '_top' : id + '_side';
+          (byMat[matId] ||= []).push({ x: wx, y, z: wz, face: f });
+        }
+      }
+    }
+  }
+
+  for (const matId in byMat) {
+    const list = byMat[matId];
+    const baseId = parseInt(matId);
+    const isTop = matId.endsWith('_top');
+    const def = BLOCKS[baseId];
+    const mat = new THREE.MeshLambertMaterial({
+      map: makeTexture(isTop ? (def.top ?? def.color) : def.color),
+      transparent: !!def.transparent, opacity: def.opacity ?? 1
+    });
+    const inst = new THREE.InstancedMesh(boxGeo, mat, list.length);
+    const m = new THREE.Matrix4();
+    list.forEach((b, i) => {
+      m.setPosition(b.x + 0.5, b.y + 0.5, b.z + 0.5);
+      inst.setMatrixAt(i, m);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    group.add(inst);
+  }
+
+  scene.add(group);
+  chunkMeshes.set(k, group);
+}
+
+/* ============ 区块流式加载 ============ */
+function updateChunks(px, pz) {
+  const pcx = Math.floor(px / CHUNK), pcz = Math.floor(pz / CHUNK);
+  for (let dz = -RENDER_DIST; dz <= RENDER_DIST; dz++) {
+    for (let dx = -RENDER_DIST; dx <= RENDER_DIST; dx++) {
+      const cx = pcx + dx, cz = pcz + dz;
+      const k = key(cx, cz);
+      if (!chunkMeshes.has(k)) {
+        generateChunk(cx, cz);
+        buildChunk(cx, cz);
+      }
+    }
+  }
+  // 卸载远处
+  for (const [k, group] of chunkMeshes) {
+    const [cx, cz] = k.split(',').map(Number);
+    if (Math.abs(cx - pcx) > RENDER_DIST + 1 || Math.abs(cz - pcz) > RENDER_DIST + 1) {
+      scene.remove(group);
+      group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      chunkMeshes.delete(k);
+      world.delete(k);
+    }
+  }
+}
+
+/*
+
+---
+需要我帮你写一份把这段代码部署到GitHub Pages的教程，方便你直接分享给朋友玩吗？
+[[inline_action_reply_1]]
