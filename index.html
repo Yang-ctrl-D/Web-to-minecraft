@@ -2,363 +2,301 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>我的世界 · 网页版</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="screen-orientation" content="landscape">
+<meta name="x5-orientation" content="landscape">
+<meta name="full-screen" content="yes">
+<meta name="browsermode" content="application">
+<title>Minecraft Web</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { overflow: hidden; font-family: "Microsoft YaHei", sans-serif; background: #000; }
-  canvas { display: block; }
+  @font-face {
+    font-family: 'MCPixel';
+    src: local('Monocraft'), local('Minecraft'), local('Press Start 2P');
+    font-display: swap;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body {
+    width:100%; height:100%; overflow:hidden; background:#000;
+    font-family:'MCPixel','Courier New',monospace;
+    touch-action:none; -webkit-user-select:none; user-select:none;
+    position:fixed; inset:0;
+  }
+  canvas { display:block; }
 
-  /* ===== 启动界面 ===== */
+  /* ============ 竖屏旋转提示 ============ */
+  #rotateHint {
+    position:fixed; inset:0; z-index:9999; display:none;
+    flex-direction:column; justify-content:center; align-items:center;
+    background:#1a1a1a; color:#fff; text-align:center; padding:30px;
+  }
+  #rotateHint .phone {
+    width:60px; height:100px; border:4px solid #7CFC00; border-radius:10px;
+    margin-bottom:26px; animation:rot 1.6s ease-in-out infinite;
+  }
+  @keyframes rot { 0%,40%{transform:rotate(0)} 60%,100%{transform:rotate(90deg)} }
+  #rotateHint p { font-size:17px; line-height:2; color:#ddd; letter-spacing:2px; }
+
+  /* ============ 启动界面 ============ */
   #startScreen {
-    position: fixed; inset: 0; z-index: 100;
-    display: flex; flex-direction: column;
-    justify-content: center; align-items: center;
-    background: linear-gradient(180deg, #78a7ff 0%, #a8c8ff 45%, #6b8f3a 45.2%, #4a6b28 100%);
+    position:fixed; inset:0; z-index:100; display:flex;
+    flex-direction:column; justify-content:center; align-items:center;
+    background:
+      linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.2) 40%, rgba(0,0,0,.6) 100%),
+      repeating-linear-gradient(90deg,#5da832 0 32px,#549a2d 32px 64px),
+      #4a6b28;
+    overflow:hidden;
   }
-  #title {
-    font-size: 68px; font-weight: 900; color: #fff;
-    text-shadow: 4px 4px 0 #3a3a3a, 8px 8px 12px rgba(0,0,0,.4);
-    letter-spacing: 6px; margin-bottom: 8px;
-    animation: float 3s ease-in-out infinite;
+  #startScreen::before {
+    content:''; position:absolute; inset:0;
+    background-image:
+      radial-gradient(circle at 15% 25%, rgba(255,255,255,.14) 0 2px, transparent 3px),
+      radial-gradient(circle at 75% 15%, rgba(255,255,255,.1) 0 2px, transparent 3px),
+      radial-gradient(circle at 45% 65%, rgba(255,255,255,.08) 0 2px, transparent 3px),
+      radial-gradient(circle at 88% 78%, rgba(255,255,255,.12) 0 2px, transparent 3px);
+    background-size:220px 220px,300px 300px,260px 260px,180px 180px;
+    animation:drift 24s linear infinite;
   }
-  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
-  #subtitle { color: #e8f0d8; font-size: 16px; margin-bottom: 46px; letter-spacing: 3px; }
+  @keyframes drift { to { background-position:220px 0, -300px 0, 0 260px, -180px -180px; } }
+
+  #logo {
+    position:relative; font-size:clamp(34px,9vw,86px); font-weight:900;
+    color:#fff; letter-spacing:clamp(2px,1vw,8px);
+    text-shadow:
+      3px 3px 0 #3a3a3a, 6px 6px 0 #2a2a2a,
+      0 0 26px rgba(124,252,0,.55), 0 10px 26px rgba(0,0,0,.6);
+    animation:bob 3.4s ease-in-out infinite; white-space:nowrap;
+  }
+  @keyframes bob { 0%,100%{transform:translateY(0) rotate(-1.2deg)} 50%{transform:translateY(-9px) rotate(1.2deg)} }
+  #logo span { color:#7CFC00; }
+
+  #splash {
+    position:absolute; right:5vw; bottom:6vh;
+    font-size:clamp(11px,2.6vw,19px); color:#FFFF55;
+    transform:rotate(-18deg); transform-origin:center;
+    text-shadow:2px 2px 0 #3f3f00; letter-spacing:1px;
+    animation:pulse 1.1s ease-in-out infinite; white-space:nowrap;
+  }
+  @keyframes pulse { 0%,100%{transform:rotate(-18deg) scale(1)} 50%{transform:rotate(-18deg) scale(1.09)} }
+
   #startBtn {
-    padding: 16px 70px; font-size: 24px; font-weight: bold;
-    color: #fff; background: #4a8f28; border: 3px solid #2d5a14;
-    border-radius: 4px; cursor: pointer; letter-spacing: 4px;
-    box-shadow: 0 5px 0 #2d5a14, 0 8px 16px rgba(0,0,0,.35);
-    transition: all .12s;
+    position:relative; margin-top:clamp(24px,6vh,52px);
+    padding:clamp(12px,2.4vh,18px) clamp(40px,10vw,86px);
+    font-family:inherit; font-size:clamp(15px,3.4vw,25px); font-weight:bold;
+    color:#fff; background:#4a8f28; border:3px solid #2d5a14;
+    border-radius:3px; cursor:pointer; letter-spacing:4px;
+    box-shadow:0 5px 0 #2d5a14, 0 9px 20px rgba(0,0,0,.5);
+    transition:transform .1s, box-shadow .1s, background .15s;
   }
-  #startBtn:hover { background: #5aa832; transform: translateY(-2px); box-shadow: 0 7px 0 #2d5a14, 0 12px 20px rgba(0,0,0,.4); }
-  #startBtn:active { transform: translateY(3px); box-shadow: 0 2px 0 #2d5a14; }
-  #tips { margin-top: 40px; color: rgba(255,255,255,.9); font-size: 14px; text-align: center; line-height: 2; }
-  #tips b { color: #ffe066; }
+  #startBtn:active { transform:translateY(4px); box-shadow:0 1px 0 #2d5a14; background:#5aa832; }
 
-  /* ===== 游戏内 UI ===== */
-  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; display: none; }
-  #crosshair {
-    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
-    width: 22px; height: 22px;
+  #ctrlTip {
+    position:relative; margin-top:clamp(14px,3vh,26px);
+    color:rgba(255,255,255,.82); font-size:clamp(9px,2.2vw,13px);
+    text-align:center; line-height:2; letter-spacing:1px;
   }
-  #crosshair::before, #crosshair::after {
-    content: ''; position: absolute; background: rgba(255,255,255,.85);
-    box-shadow: 0 0 3px rgba(0,0,0,.8);
-  }
-  #crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
-  #crosshair::after  { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
+  #ctrlTip b { color:#7CFC00; }
 
-  #hotbar {
-    position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%);
-    display: flex; gap: 5px; padding: 5px;
-    background: rgba(0,0,0,.45); border-radius: 6px;
+  /* ============ HUD ============ */
+  #hud { position:fixed; inset:0; z-index:10; display:none; pointer-events:none; }
+  #crosshair { position:absolute; top:50%; left:50%; width:20px; height:20px; transform:translate(-50%,-50%); }
+  #crosshair::before,#crosshair::after {
+    content:''; position:absolute; background:rgba(255,255,255,.8); box-shadow:0 0 3px #000;
   }
-  .slot {
-    width: 52px; height: 52px; border: 2px solid rgba(255,255,255,.35);
-    border-radius: 4px; display: flex; flex-direction: column;
-    justify-content: center; align-items: center;
-    color: #fff; font-size: 11px; background: rgba(255,255,255,.08);
-  }
-  .slot.active { border-color: #ffe066; background: rgba(255,224,102,.25); transform: scale(1.08); }
-  .slot .swatch { width: 26px; height: 26px; border-radius: 3px; margin-bottom: 3px; border: 1px solid rgba(0,0,0,.4); }
+  #crosshair::before { left:50%; top:0; width:2px; height:100%; transform:translateX(-50%); }
+  #crosshair::after  { top:50%; left:0; height:2px; width:100%; transform:translateY(-50%); }
 
   #info {
-    position: absolute; top: 12px; left: 12px; color: #fff;
-    background: rgba(0,0,0,.5); padding: 10px 14px; border-radius: 6px;
-    font-size: 13px; line-height: 1.8;
+    position:absolute; top:8px; left:8px; color:#7CFC00;
+    background:rgba(0,0,0,.55); padding:7px 10px; border-radius:4px;
+    font-size:clamp(9px,2vw,12px); line-height:1.7;
   }
-  #fps { position: absolute; top: 12px; right: 12px; color: #7CFC00;
-    background: rgba(0,0,0,.5); padding: 6px 12px; border-radius: 6px; font-size: 13px; }
+  #fps {
+    position:absolute; top:8px; right:8px; color:#7CFC00;
+    background:rgba(0,0,0,.55); padding:5px 9px; border-radius:4px;
+    font-size:clamp(9px,2vw,12px);
+  }
+
+  #hotbar {
+    position:absolute; bottom:calc(8px + env(safe-area-inset-bottom)); left:50%;
+    transform:translateX(-50%); display:flex; gap:3px; padding:4px;
+    background:rgba(0,0,0,.5); border-radius:5px; pointer-events:auto;
+    max-width:96vw; overflow-x:auto; scrollbar-width:none;
+  }
+  #hotbar::-webkit-scrollbar { display:none; }
+  .slot {
+    flex:0 0 auto; width:clamp(38px,9vw,52px); height:clamp(38px,9vw,52px);
+    border:2px solid rgba(255,255,255,.3); border-radius:3px;
+    display:flex; flex-direction:column; justify-content:center; align-items:center;
+    color:#fff; font-size:clamp(7px,1.7vw,10px); background:rgba(255,255,255,.07);
+  }
+  .slot.active { border-color:#FFFF55; background:rgba(255,255,85,.22); }
+  .slot .sw { width:60%; height:60%; border-radius:2px; border:1px solid rgba(0,0,0,.5); }
+
+  /* ============ 触屏控件 ============ */
+  #touchUI { position:fixed; inset:0; z-index:20; display:none; pointer-events:none; }
+
+  #joyZone {
+    position:absolute; left:0; bottom:0;
+    width:44%; height:70%; pointer-events:auto;
+  }
+  #joyBase {
+    position:absolute; width:118px; height:118px; border-radius:50%;
+    border:3px solid rgba(255,255,255,.35); background:rgba(255,255,255,.1);
+    transform:translate(-50%,-50%); display:none;
+  }
+  #joyStick {
+    position:absolute; width:52px; height:52px; border-radius:50%;
+    background:rgba(255,255,255,.55); border:2px solid rgba(255,255,255,.7);
+    transform:translate(-50%,-50%); display:none;
+  }
+
+  #lookZone { position:absolute; right:0; top:0; width:56%; height:100%; pointer-events:auto; }
+
+  .tbtn {
+    position:absolute; pointer-events:auto; border-radius:50%;
+    border:3px solid rgba(255,255,255,.4); background:rgba(0,0,0,.42);
+    color:#fff; font-family:inherit; font-size:clamp(10px,2.4vw,14px);
+    display:flex; justify-content:center; align-items:center;
+    letter-spacing:1px; text-shadow:1px 1px 0 #000;
+  }
+  .tbtn:active { background:rgba(124,252,0,.45); border-color:#7CFC00; }
+  #btnJump { right:calc(16px + env(safe-area-inset-right)); bottom:calc(96px + env(safe-area-inset-bottom)); width:76px; height:76px; }
+  #btnBreak{ right:calc(104px + env(safe-area-inset-right)); bottom:calc(150px + env(safe-area-inset-bottom)); width:64px; height:64px; background:rgba(200,60,60,.45); }
+  #btnPlace{ right:calc(16px + env(safe-area-inset-right)); bottom:calc(16px + env(safe-area-inset-bottom)); width:64px; height:64px; background:rgba(60,160,60,.45); }
+  #btnFly  { right:calc(104px + env(safe-area-inset-right)); bottom:calc(72px + env(safe-area-inset-bottom)); width:56px; height:56px; font-size:clamp(9px,2vw,12px); }
+  #btnDown { right:calc(16px + env(safe-area-inset-right)); bottom:calc(96px + env(safe-area-inset-bottom)); width:56px; height:56px; font-size:20px; }
 </style>
 </head>
 <body>
 
-<!-- 启动界面 -->
-<div id="startScreen">
-  <div id="title">我的世界</div>
-  <div id="subtitle">MINECRAFT · WEBGL EDITION</div>
-  <button id="startBtn">开 始 游 戏</button>
-  <div id="tips">
-    <b>W A S D</b> 移动 &nbsp;|&nbsp; <b>空格</b> 跳跃 &nbsp;|&nbsp; <b>鼠标</b> 视角<br>
-    <b>左键</b> 破坏方块 &nbsp;|&nbsp; <b>右键</b> 放置方块 &nbsp;|&nbsp; <b>1-5</b> 选择方块<br>
-    <b>ESC</b> 释放鼠标
-  </div>
+<div id="rotateHint">
+  <div class="phone"></div>
+  <p>请旋转设备<br>横屏游玩</p>
 </div>
 
-<!-- 游戏 HUD -->
+<div id="startScreen">
+  <div id="logo">MINE<span>CR</span>AFT</div>
+  <button id="startBtn">PLAY</button>
+  <div id="ctrlTip">
+    <b>左侧</b> 虚拟摇杆移动 &nbsp;·&nbsp; <b>右侧</b> 滑动转视角<br>
+    <b>跳</b> 跳跃 &nbsp;·&nbsp; <b>挖</b> 破坏 &nbsp;·&nbsp; <b>放</b> 放置 &nbsp;·&nbsp; <b>飞</b> 飞行
+  </div>
+  <div id="splash">Welcome to Minecraft Web</div>
+</div>
+
 <div id="hud">
   <div id="crosshair"></div>
-  <div id="info">
-    坐标：<span id="pos">0, 0, 0</span><br>
-    模式：创造
-  </div>
-  <div id="fps">FPS: --</div>
+  <div id="info">XYZ <span id="pos">0 0 0</span><br><span id="mode">SURVIVAL</span></div>
+  <div id="fps">-- FPS</div>
   <div id="hotbar"></div>
 </div>
 
+<div id="touchUI">
+  <div id="joyZone"><div id="joyBase"></div><div id="joyStick"></div></div>
+  <div id="lookZone"></div>
+  <button class="tbtn" id="btnJump">跳</button>
+  <button class="tbtn" id="btnBreak">挖</button>
+  <button class="tbtn" id="btnPlace">放</button>
+  <button class="tbtn" id="btnFly">飞</button>
+  <button class="tbtn" id="btnDown">↓</button>
+</div>
+
 <script type="importmap">
-{
-  "imports": {
-    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-  }
-}
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
 </script>
 
 <script type="module">
 import * as THREE from 'three';
-import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
-/* ============ 配置 ============ */
-const CHUNK = 16;          // 区块边长
-const HEIGHT = 48;         // 世界高度
-const RENDER_DIST = 3;     // 渲染半径（区块数）
-const GRAVITY = 26;
-const JUMP = 8.5;
-const SPEED = 5.5;
+/* ================= 配置 ================= */
+const CHUNK = 16, HEIGHT = 48;
+const RENDER_DIST = 2;
+const GRAVITY = 26, JUMP = 8.5, SPEED = 5.5;
 
-/* ============ 方块定义 ============ */
+/* ================= 方块（18种） ================= */
 const BLOCKS = {
-  1: { name: '草方块', color: 0x5da832, top: 0x6abe3f },
-  2: { name: '泥土',   color: 0x8b5a2b },
-  3: { name: '石头',   color: 0x8a8a8a },
-  4: { name: '木头',   color: 0x9c6b3f },
-  5: { name: '树叶',   color: 0x3d8b28 },
-  6: { name: '沙子',   color: 0xdcd08a },
-  7: { name: '水',     color: 0x3d7ff5, transparent: true, opacity: 0.6 },
+  1:{name:'草方块', color:0x5da832, top:0x6abe3f},
+  2:{name:'泥土',   color:0x8b5a2b},
+  3:{name:'石头',   color:0x8a8a8a},
+  4:{name:'橡木',   color:0x9c6b3f, top:0xb8874f},
+  5:{name:'树叶',   color:0x3d8b28},
+  6:{name:'沙子',   color:0xdcd08a},
+  7:{name:'水',     color:0x3d7ff5, transparent:true, opacity:0.55},
+  8:{name:'圆石',   color:0x6e6e6e},
+  9:{name:'砖块',   color:0x96503c},
+ 10:{name:'玻璃',   color:0xcfe8ff, transparent:true, opacity:0.32},
+ 11:{name:'金块',   color:0xffd700, glow:0.35},
+ 12:{name:'钻石块', color:0x4aedd9, glow:0.4},
+ 13:{name:'红石块', color:0xd93025, glow:0.3},
+ 14:{name:'雪块',   color:0xf4f9ff},
+ 15:{name:'黑曜石', color:0x1a1025},
+ 16:{name:'岩浆',   color:0xff5a1f, glow:0.7},
+ 17:{name:'苔石',   color:0x5a7a4a},
+ 18:{name:'工作台', color:0xa9743f, top:0xc08a4a},
 };
 let selected = 1;
 
-/* ============ 程序化贴图 ============ */
-function makeTexture(base, noiseAmt = 25) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 16;
-  const ctx = c.getContext('2d');
-  const col = new THREE.Color(base);
-  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-    const n = (Math.random() - 0.5) * noiseAmt;
-    const r = Math.max(0, Math.min(255, col.r * 255 + n));
-    const g = Math.max(0, Math.min(255, col.g * 255 + n));
-    const b = Math.max(0, Math.min(255, col.b * 255 + n));
-    ctx.fillStyle = `rgb(${r|0},${g|0},${b|0})`;
-    ctx.fillRect(x, y, 1, 1);
+/* ================= 程序化贴图 ================= */
+function makeTexture(base, amt=26){
+  const c=document.createElement('canvas'); c.width=c.height=16;
+  const x=c.getContext('2d'), col=new THREE.Color(base);
+  for(let y=0;y<16;y++)for(let i=0;i<16;i++){
+    const n=(Math.random()-.5)*amt;
+    x.fillStyle=`rgb(${Math.max(0,Math.min(255,col.r*255+n))|0},${Math.max(0,Math.min(255,col.g*255+n))|0},${Math.max(0,Math.min(255,col.b*255+n))|0})`;
+    x.fillRect(i,y,1,1);
   }
-  const tex = new THREE.CanvasTexture(c);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  return tex;
+  const t=new THREE.CanvasTexture(c);
+  t.magFilter=THREE.NearestFilter; t.minFilter=THREE.NearestFilter;
+  return t;
 }
 
-const materials = {};
-for (const id in BLOCKS) {
-  const b = BLOCKS[id];
-  const side = new THREE.MeshLambertMaterial({ map: makeTexture(b.color), transparent: !!b.transparent, opacity: b.opacity ?? 1 });
-  const top  = new THREE.MeshLambertMaterial({ map: makeTexture(b.top ?? b.color), transparent: !!b.transparent, opacity: b.opacity ?? 1 });
-  materials[id] = [side, side, top, side, side, side]; // 上下前后左右
-}
+/* ================= 场景 ================= */
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87ceeb);
+scene.fog=new THREE.Fog(0x87ceeb,25,RENDER_DIST*CHUNK+8);
 
-/* ============ 场景 ============ */
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x87ceeb);
-scene.fog = new THREE.Fog(0x87ceeb, 30, RENDER_DIST * CHUNK);
-
-const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
-const renderer = new THREE.WebGLRenderer({ antialias: false });
-renderer.setSize(innerWidth, innerHeight);
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,0.1,600);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
 document.body.appendChild(renderer.domElement);
 
-scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-const sun = new THREE.DirectionalLight(0xffffff, 0.7);
-sun.position.set(50, 100, 30);
-scene.add(sun);
+scene.add(new THREE.AmbientLight(0xffffff,0.7));
+const sun=new THREE.DirectionalLight(0xffffff,0.65);
+sun.position.set(50,100,30); scene.add(sun);
 
-/* ============ 世界数据 ============ */
-const world = new Map();           // "cx,cz" -> Uint8Array
-const chunkMeshes = new Map();     // "cx,cz" -> Mesh
+/* ================= 世界 ================= */
+const world=new Map(), chunkMeshes=new Map();
+const key=(x,z)=>`${x},${z}`;
 
-const key = (x, z) => `${x},${z}`;
-
-function hash(x, z) {
-  let n = x * 374761393 + z * 668265263;
-  n = (n ^ (n >> 13)) * 1274126177;
-  return ((n ^ (n >> 16)) >>> 0) / 4294967295;
+function hash(x,z){
+  let n=x*374761393+z*668265263;
+  n=(n^(n>>13))*1274126177;
+  return ((n^(n>>16))>>>0)/4294967295;
 }
-function noise(x, z) {
-  const ix = Math.floor(x), iz = Math.floor(z);
-  const fx = x - ix, fz = z - iz;
-  const s = t => t * t * (3 - 2 * t);
-  const u = s(fx), v = s(fz);
-  const a = hash(ix, iz), b = hash(ix + 1, iz);
-  const c = hash(ix, iz + 1), d = hash(ix + 1, iz + 1);
-  return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v;
+function noise(x,z){
+  const ix=Math.floor(x),iz=Math.floor(z),fx=x-ix,fz=z-iz;
+  const s=t=>t*t*(3-2*t),u=s(fx),v=s(fz);
+  const a=hash(ix,iz),b=hash(ix+1,iz),c=hash(ix,iz+1),d=hash(ix+1,iz+1);
+  const ab=a+(b-a)*u; return ab+((c+(d-c)*u)-ab)*v;
 }
-function fbm(x, z) {
-  let h = 0, amp = 1, freq = 1, total = 0;
-  for (let i = 0; i < 4; i++) {
-    h += noise(x * freq, z * freq) * amp;
-    total += amp; amp *= 0.5; freq *= 2;
-  }
-  return h / total;
+function fbm(x,z){
+  let h=0,amp=1,f=1,tot=0;
+  for(let i=0;i<4;i++){h+=noise(x*f,z*f)*amp;tot+=amp;amp*=.5;f*=2;}
+  return h/tot;
 }
+const heightAt=(x,z)=>Math.floor(fbm(x*.02,z*.02)*22)+12;
 
-function heightAt(x, z) {
-  return Math.floor(fbm(x * 0.02, z * 0.02) * 22) + 12;
-}
+function getBlock(x,y,z){
+  if(y<0||y>=HEIGHT)return 0;
+  const cx=Math.floor(x/CHUNK),cz=Math.floor(z/CHUNK);
+  const ch=world.get(key(cx,cz
 
-function getBlock(x, y, z) {
-  if (y < 0 || y >= HEIGHT) return 0;
-  const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
-  const chunk = world.get(key(cx, cz));
-  if (!chunk) return 0;
-  return chunk[(y * CHUNK + (z - cz * CHUNK)) * CHUNK + (x - cx * CHUNK)];
-}
-
-function setBlock(x, y, z, id) {
-  if (y < 0 || y >= HEIGHT) return;
-  const cx = Math.floor(x / CHUNK), cz = Math.floor(z / CHUNK);
-  const k = key(cx, cz);
-  let chunk = world.get(k);
-  if (!chunk) { chunk = new Uint8Array(CHUNK * CHUNK * HEIGHT); world.set(k, chunk); }
-  chunk[(y * CHUNK + (z - cz * CHUNK)) * CHUNK + (x - cx * CHUNK)] = id;
-  buildChunk(cx, cz);
-  // 邻接区块也要重建（暴露面变化）
-  const lx = x - cx * CHUNK, lz = z - cz * CHUNK;
-  if (lx === 0) buildChunk(cx - 1, cz);
-  if (lx === CHUNK - 1) buildChunk(cx + 1, cz);
-  if (lz === 0) buildChunk(cx, cz - 1);
-  if (lz === CHUNK - 1) buildChunk(cx, cz + 1);
-}
-
-/* ============ 区块生成 ============ */
-function generateChunk(cx, cz) {
-  const k = key(cx, cz);
-  if (world.has(k)) return;
-  const data = new Uint8Array(CHUNK * CHUNK * HEIGHT);
-  for (let lz = 0; lz < CHUNK; lz++) {
-    for (let lx = 0; lx < CHUNK; lx++) {
-      const wx = cx * CHUNK + lx, wz = cz * CHUNK + lz;
-      const h = heightAt(wx, wz);
-      for (let y = 0; y < HEIGHT; y++) {
-        let id = 0;
-        if (y === 0) id = 3;
-        else if (y < h - 3) id = 3;
-        else if (y < h) id = h < 15 ? 6 : 2;
-        else if (y === h) id = h < 15 ? 6 : 1;
-        else if (y <= 14 && h < 14) id = 7;
-        data[(y * CHUNK + lz) * CHUNK + lx] = id;
-      }
-      // 树
-      if (h >= 16 && hash(wx * 7, wz * 13) > 0.985) {
-        const th = 4 + Math.floor(hash(wx, wz) * 2);
-        for (let y = 1; y <= th; y++) if (h + y < HEIGHT) data[((h + y) * CHUNK + lz) * CHUNK + lx] = 4;
-        for (let dy = th - 1; dy <= th + 1; dy++) {
-          for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
-            if (Math.abs(dx) + Math.abs(dz) > 3) continue;
-            const nx = lx + dx, nz = lz + dz;
-            if (nx < 0 || nx >= CHUNK || nz < 0 || nz >= CHUNK) continue;
-            const ny = h + dy;
-            if (ny >= HEIGHT) continue;
-            const idx = (ny * CHUNK + nz) * CHUNK + nx;
-            if (data[idx] === 0) data[idx] = 5;
-          }
-        }
-      }
-    }
-  }
-  world.set(k, data);
-}
-
-/* ============ 区块网格构建（面剔除） ============ */
-const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-
-function buildChunk(cx, cz) {
-  const k = key(cx, cz);
-  const data = world.get(k);
-  if (!data) return;
-
-  const old = chunkMeshes.get(k);
-  if (old) { scene.remove(old); old.geometry.dispose(); }
-
-  const group = new THREE.Group();
-
-  // 按材质分组收集
-  const byMat = {};
-  for (let y = 0; y < HEIGHT; y++) {
-    for (let z = 0; z < CHUNK; z++) {
-      for (let x = 0; x < CHUNK; x++) {
-        const id = data[(y * CHUNK + z) * CHUNK + x];
-        if (!id) continue;
-        const wx = cx * CHUNK + x, wz = cz * CHUNK + z;
-        // 六面剔除
-        const neighbors = [
-          getBlock(wx + 1, y, wz), getBlock(wx - 1, y, wz),
-          getBlock(wx, y + 1, wz), getBlock(wx, y - 1, wz),
-          getBlock(wx, y, wz + 1), getBlock(wx, y, wz - 1),
-        ];
-        const def = BLOCKS[id];
-        for (let f = 0; f < 6; f++) {
-          const n = neighbors[f];
-          if (n && !BLOCKS[n]?.transparent) continue;
-          if (n === id) continue;
-          const matId = (f === 2 && def.top) ? id + '_top' : id + '_side';
-          (byMat[matId] ||= []).push({ x: wx, y, z: wz, face: f });
-        }
-      }
-    }
-  }
-
-  for (const matId in byMat) {
-    const list = byMat[matId];
-    const baseId = parseInt(matId);
-    const isTop = matId.endsWith('_top');
-    const def = BLOCKS[baseId];
-    const mat = new THREE.MeshLambertMaterial({
-      map: makeTexture(isTop ? (def.top ?? def.color) : def.color),
-      transparent: !!def.transparent, opacity: def.opacity ?? 1
-    });
-    const inst = new THREE.InstancedMesh(boxGeo, mat, list.length);
-    const m = new THREE.Matrix4();
-    list.forEach((b, i) => {
-      m.setPosition(b.x + 0.5, b.y + 0.5, b.z + 0.5);
-      inst.setMatrixAt(i, m);
-    });
-    inst.instanceMatrix.needsUpdate = true;
-    group.add(inst);
-  }
-
-  scene.add(group);
-  chunkMeshes.set(k, group);
-}
-
-/* ============ 区块流式加载 ============ */
-function updateChunks(px, pz) {
-  const pcx = Math.floor(px / CHUNK), pcz = Math.floor(pz / CHUNK);
-  for (let dz = -RENDER_DIST; dz <= RENDER_DIST; dz++) {
-    for (let dx = -RENDER_DIST; dx <= RENDER_DIST; dx++) {
-      const cx = pcx + dx, cz = pcz + dz;
-      const k = key(cx, cz);
-      if (!chunkMeshes.has(k)) {
-        generateChunk(cx, cz);
-        buildChunk(cx, cz);
-      }
-    }
-  }
-  // 卸载远处
-  for (const [k, group] of chunkMeshes) {
-    const [cx, cz] = k.split(',').map(Number);
-    if (Math.abs(cx - pcx) > RENDER_DIST + 1 || Math.abs(cz - pcz) > RENDER_DIST + 1) {
-      scene.remove(group);
-      group.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
-      chunkMeshes.delete(k);
-      world.delete(k);
-    }
-  }
-}
-
-/*
+[(doc_common_card_1)]
 
 ---
-需要我帮你写一份把这段代码部署到GitHub Pages的教程，方便你直接分享给朋友玩吗？
+需要我把剩下的完整代码（含移动、跳跃、渲染等逻辑）也一起生成出来吗？
 [[inline_action_reply_1]]
